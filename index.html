@@ -34,13 +34,11 @@ button:disabled{opacity:.5;cursor:default}
 .numeros button:disabled{background:var(--verde);color:#fff}
 label.ok{display:block;font-size:.85rem;margin-bottom:12px}
 #msg{margin-top:10px;font-weight:600;color:var(--oro)}
-#qr{display:inline-block;background:#fff;padding:12px;border-radius:12px;margin-top:14px;min-height:40px}
-#qr:empty{display:none}
 .rueda{position:relative;max-width:420px;margin:auto}
 #ruleta{width:100%;aspect-ratio:1;display:block}
 .flecha{position:absolute;top:-6px;left:50%;transform:translateX(-50%);border-left:14px solid transparent;border-right:14px solid transparent;border-top:30px solid var(--oro);z-index:2}
 .ganador{border-radius:16px;padding:16px;margin-top:10px;font-size:1.15rem}
-nav{display:flex;gap:6px;margin-top:16px}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:16px}
 nav button,.tipo button{flex:1;background:#ffffff1f;border:2px solid #ffffff40;font-size:.85rem;padding:10px 2px}
 nav button.act,.tipo button.act{background:var(--oro);color:var(--noche)}
 .tipo{display:flex;gap:6px;margin-bottom:14px}
@@ -51,7 +49,10 @@ select{font:inherit;width:100%;border-radius:12px;padding:12px;margin-bottom:10p
 #modal>div{background:#0d2f4f;border:2px solid var(--oro);border-radius:20px;padding:20px;width:100%;max-width:340px;text-align:center}
 #modal input{width:100%;margin-top:12px}
 #modal button{width:100%;margin-top:10px}
-#admin{display:none;border-color:var(--oro)}
+.canal{display:block;background:#25d366;color:#052e16;font-weight:800;text-decoration:none;border-radius:14px;padding:14px;margin-top:18px}
+#tabla li.fuera{opacity:.45;text-decoration:line-through}
+#admin{border-color:var(--oro)}
+#borrar{display:block;width:100%;margin-top:16px;background:#000a;border:2px solid var(--rojo)}
 #lista li{display:flex;justify-content:space-between;align-items:center;list-style:none;padding:6px 0;border-bottom:1px solid #fff3;text-align:left}
 #lista button{padding:4px 10px}
 #gran{position:fixed;inset:0;display:none;place-items:center;background:#000d;z-index:4;font-size:40vw;font-weight:800;color:var(--oro)}
@@ -68,6 +69,7 @@ footer{margin-top:24px;font-size:.8rem;opacity:.8}
     <button type="button" data-v="inscripcion" class="act">📝 Inscripciones</button>
     <button type="button" data-v="participantes">👥 Participantes</button>
     <button type="button" data-v="rueda">🎡 Ruleta</button>
+    <button type="button" data-v="admin">🔧 Admin</button>
   </nav>
   <p id="estado" style="margin-top:16px">El sorteo comienza en:</p>
   <div class="conteo">
@@ -80,6 +82,8 @@ footer{margin-top:24px;font-size:.8rem;opacity:.8}
     <div class="p1">🥇 1.er lugar<br>❓ Pólvora Misteriosa</div>
     <div class="p2">🥈 2.º lugar<br>🎆 La Metralleta</div>
   </div>
+
+  <a class="canal" href="https://whatsapp.com/channel/0029Vb9UUuoAjPXWEOtaBi2f" target="_blank" rel="noopener">📢 Únete al canal de WhatsApp<br><small>Reglas, ganadores y entrega de premios</small></a>
 
   <section class="card" id="inscripcion">
     <h2>📝 Inscríbete</h2>
@@ -99,7 +103,6 @@ footer{margin-top:24px;font-size:.8rem;opacity:.8}
     </form>
     <p id="msg"></p>
     <a class="btn" id="wa" target="_blank" rel="noopener" hidden>Confirmar pago por WhatsApp</a>
-    <div><div id="qr"></div></div>
   </section>
 
   <section class="card" id="participantes" hidden>
@@ -118,21 +121,22 @@ footer{margin-top:24px;font-size:.8rem;opacity:.8}
 
   <section class="card">
     <h2>🏆 Ganadores</h2>
+    <p>🥁 ¡Gana el <b>3.er número</b> que salga en cada rifa! Los dos primeros quedan fuera.</p>
     <div class="ganador p1">🥇 <span id="g1">Por revelarse…</span></div>
     <div class="ganador p2">🥈 <span id="g2">Por revelarse…</span></div>
   </section>
 
-  <section class="card" id="admin">
-    <h2>🔧 Organizador</h2>
+  <section class="card" id="admin" hidden>
+    <h2>🔧 Administrador</h2>
     <div class="tipo"><button type="button" data-r="0">🥈 Metralleta</button><button type="button" data-r="1">🥇 Sorpresa</button></div>
     <button id="sortear">Girar ruleta</button>
     <ul id="lista"></ul>
+    <button type="button" id="borrar">🗑️ Borrar datos</button>
   </section>
 
   <footer>Menores de 18 participan con permiso de un adulto. La pólvora se entrega solo a un adulto. Usa la pólvora con responsabilidad. 🧯</footer>
 </main>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 // ===== CAMBIA AQUÍ =====
 const FECHA = new Date("2026-12-31T19:00:00-06:00"); // 31 dic, 7:00 p. m. El Salvador
@@ -144,13 +148,14 @@ const WHATSAPP = ""; // ejemplo: "50370000000"
 
 const $ = id => document.getElementById(id);
 const dos = n => String(n).padStart(2, "0");
-const esAdmin = new URLSearchParams(location.search).has("admin");
 
 // ===== DATOS (aquí se conectará la base de datos) =====
 function leer(k, def){ try { return JSON.parse(localStorage.getItem(k)) || def; } catch(e){ return def; } }
-function guardar(){ try { localStorage.setItem("rifas", JSON.stringify(rifas)); localStorage.setItem("ganadores", JSON.stringify(ganan)); } catch(e){} }
+function guardar(){ try { localStorage.setItem("rifas", JSON.stringify(rifas)); localStorage.setItem("fuera", JSON.stringify(fuera)); localStorage.setItem("ganadores", JSON.stringify(ganan)); } catch(e){} }
 let rifas = leer("rifas", [[], []]);      // [metralleta, sorpresa]
 let ganan = leer("ganadores", [null, null]);
+let fuera = leer("fuera", [[], []]);      // números eliminados en cada rifa
+const enJuego = k => rifas[k].filter(p => !fuera[k].includes(p.num));
 let r = 0, elegido = null, angulos = [0, 0], girando = false;
 
 function pintar(){
@@ -171,15 +176,17 @@ function pintar(){
   const t = $("tabla"), l = $("lista"); t.textContent = ""; l.textContent = "";
   [...gente].sort((a, b) => a.num - b.num).forEach(p => {
     const li = document.createElement("li"), n = document.createElement("b"), nom = document.createElement("span");
-    n.textContent = dos(p.num); nom.textContent = p.nombre; li.append(n, nom); t.appendChild(li);
+    n.textContent = dos(p.num); nom.textContent = p.nombre; if(fuera[r].includes(p.num)) li.className = "fuera";
+    li.append(n, nom); t.appendChild(li);
     const f = document.createElement("li"), d = document.createElement("span"), x = document.createElement("button");
     d.textContent = dos(p.num) + " · " + p.nombre + (p.adulto ? " (adulto: " + p.adulto + ")" : "");
-    x.textContent = "Quitar"; x.disabled = girando || !!ganan[r];
+    x.textContent = "Quitar"; x.disabled = girando || !!ganan[r] || fuera[r].length > 0;
     x.onclick = () => { if(confirm("¿Quitar a " + p.nombre + "?")){ rifas[r] = rifas[r].filter(q => q !== p); guardar(); pintar(); } };
     f.append(d, x); l.appendChild(f);
   });
-  $("sortear").textContent = ganan[r] ? "Rifa terminada 🎉" : "Girar: " + PREMIOS[r];
-  $("sortear").disabled = girando || !!ganan[r] || gente.length < 2;
+  $("sortear").textContent = ganan[r] ? "Rifa terminada 🎉" : "Giro " + (fuera[r].length + 1) + " de 3: " + PREMIOS[r];
+  $("sortear").disabled = girando || !!ganan[r] || gente.length < 3;
+  if(!ganan[r] && gente.length < 3) $("sortear").textContent = "Faltan participantes (mínimo 3)";
   ruleta();
 }
 
@@ -222,7 +229,7 @@ function escoger(i){
 }
 
 function ruleta(){
-  const c = $("ruleta").getContext("2d"), R = 420, gente = rifas[r], n = gente.length;
+  const c = $("ruleta").getContext("2d"), R = 420, gente = enJuego(r), n = gente.length;
   c.clearRect(0, 0, 840, 840); c.save(); c.translate(R, R); c.rotate(angulos[r]);
   const col = ["#c1121f", "#146b3a", "#ffd166"], partes = n || 12, a = 2 * Math.PI / partes;
   for(let i = 0; i < partes; i++){
@@ -241,10 +248,22 @@ function ruleta(){
 }
 
 function ver(v){
-  ["inscripcion", "participantes", "rueda"].forEach(id => $(id).hidden = id !== v);
+  ["inscripcion", "participantes", "rueda", "admin"].forEach(id => $(id).hidden = id !== v);
   document.querySelectorAll("#menu button").forEach(b => b.className = b.dataset.v === v ? "act" : "");
 }
-document.querySelectorAll("#menu button").forEach(b => b.onclick = () => ver(b.dataset.v));
+document.querySelectorAll("#menu button").forEach(b => b.onclick = () => {
+  const v = b.dataset.v;
+  if(girando) return;
+  if(v === "admin") return pedirClave("🔧 Administrador: ingrese la contraseña.", () => { libre = true; $("enviar").disabled = false; ver("admin"); pintar(); });
+  libre = false; ver(v);
+});
+$("borrar").onclick = () => {
+  if(girando || !confirm("¿Borrar TODOS los participantes y ganadores de las dos rifas? No se puede deshacer.")) return;
+  try { ["rifas", "ganadores", "mio", "fuera"].forEach(k => localStorage.removeItem(k)); } catch(e){}
+  rifas = [[], []]; fuera = [[], []]; ganan = [null, null]; elegido = null; angulos = [0, 0];
+  $("msg").textContent = ""; $("wa").hidden = true; pintar();
+  alert("🗑️ Datos borrados. Todo listo para empezar de cero.");
+};
 document.querySelectorAll(".tipo button").forEach(b => b.onclick = () => { r = +b.dataset.r; elegido = null; $("msg").textContent = ""; $("wa").hidden = true; pintar(); });
 $("edad").onchange = () => { const m = $("edad").value === "menor"; $("adulto").hidden = !m; $("adulto").required = m; };
 
@@ -255,12 +274,12 @@ function azar(max){ // sin preferencias: todos tienen la misma probabilidad
 }
 
 $("sortear").onclick = () => {
-  const k = r, gente = rifas[k];
-  if(girando || ganan[k] || gente.length < 2 || !confirm("¿Girar la ruleta de " + PREMIOS[k] + "?")) return;
+  const k = r, gente = enJuego(k);
+  if(girando || ganan[k] || rifas[k].length < 3 || !confirm("¿Girar la ruleta de " + PREMIOS[k] + "?")) return;
   const i = azar(gente.length), g = gente[i], a = 2 * Math.PI / gente.length;
   const vuelta = 2 * Math.PI, meta = 1.5 * Math.PI - (i + .5) * a;
   const desde = angulos[k], hasta = desde + 8 * vuelta + ((meta - desde) % vuelta + vuelta) % vuelta;
-  girando = true; ver("rueda"); pintar();
+  girando = true; ver("rueda"); $("admin").hidden = false; pintar(); // el admin sigue abierto para el siguiente giro
   $("ruleta").scrollIntoView({behavior: "smooth", block: "center"});
   let ini = null;
   requestAnimationFrame(function paso(t){
@@ -268,8 +287,12 @@ $("sortear").onclick = () => {
     const q = Math.min((t - ini) / 7000, 1);
     angulos[k] = desde + (hasta - desde) * (1 - Math.pow(1 - q, 4)); ruleta();
     if(q < 1) return requestAnimationFrame(paso);
-    girando = false; ganan[k] = g; guardar(); pintar();
-    alert("🎉 ¡Ganó el número " + dos(g.num) + ": " + g.nombre + "!");
+    girando = false;
+    const gana = fuera[k].length === 2; // el tercero es el ganador
+    if(gana) ganan[k] = g;
+    alert(gana ? "🎉 ¡Ganó el número " + dos(g.num) + ": " + g.nombre + "!" : "😮 Salió el " + dos(g.num) + " (" + g.nombre + "). ¡Queda fuera!");
+    if(!gana) fuera[k].push(g.num);
+    guardar(); pintar();
   });
 };
 
@@ -278,14 +301,14 @@ $("form").onsubmit = e => {
   const nombre = $("nombre").value.trim(), menor = $("edad").value === "menor", adulto = menor ? $("adulto").value.trim() : "";
   if(yaTiene()) return pedirClave(BLOQUEO, () => { libre = true; $("form").requestSubmit(); });
   if(!libre && Date.now() >= FECHA) return $("msg").textContent = "Las inscripciones ya cerraron.";
-  if(ganan[r] || girando) return $("msg").textContent = "Esta rifa ya se sorteó.";
+  if(ganan[r] || fuera[r].length || girando) return $("msg").textContent = "El sorteo de esta rifa ya empezó.";
   if(elegido === null) return $("msg").textContent = "Elige un número primero 👆";
   if(!nombre) return $("msg").textContent = "Escribe tu nombre.";
   if(menor && !adulto) return $("msg").textContent = "Escribe el nombre del adulto que te da permiso.";
   if(rifas[r].some(p => p.num === elegido)) return $("msg").textContent = "Ese número ya está apartado.";
   rifas[r].push({num: elegido, nombre, adulto});
   try { localStorage.setItem("mio", "true"); } catch(e){}
-  if(!esAdmin) libre = false; // la contraseña sirve para un solo número
+  libre = false; // la contraseña sirve para un solo número
   $("msg").textContent = "¡Listo " + nombre + "! Tu número " + dos(elegido) + " ya está en la rueda de " + PREMIOS[r] + " 🎡";
   if(WHATSAPP){
     $("wa").href = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent("Hola, soy " + nombre + " y aparté el número " + dos(elegido) + " de " + PREMIOS[r] + " ($0.50)");
@@ -325,11 +348,7 @@ function nevar(){
 }
 addEventListener("resize", medir); medir(); nevar();
 
-// QR automático cuando la página ya está en internet
-if(window.QRCode && location.protocol === "https:")
-  new QRCode($("qr"), {text: location.origin + location.pathname, width: 180, height: 180});
 
-if(esAdmin) pedirClave("🔧 Modo organizador: ingrese la contraseña.", () => { libre = true; $("admin").style.display = "block"; $("enviar").disabled = false; });
 pintar();
 </script>
 </body>
