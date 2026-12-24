@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gran Rifa de Fin de Año 🎆</title>
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Poppins:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--rojo:#c1121f;--verde:#146b3a;--oro:#ffd166;--noche:#071a2f;--blanco:#fff}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Poppins,system-ui,sans-serif;background:linear-gradient(#071a2f,#0d2f4f 60%,#0b3d2a) fixed;color:var(--blanco);min-height:100vh}
+[hidden]{display:none!important}
+#nieve{position:fixed;inset:0;pointer-events:none;z-index:5}
+main{max-width:720px;margin:auto;padding:24px 16px 40px;text-align:center}
+h1,h2{font-family:'Mountains of Christmas',cursive;color:var(--oro)}
+h1{font-size:clamp(2.2rem,9vw,3.6rem);line-height:1.1;text-shadow:0 0 18px #ffd16688}
+h2{font-size:2rem;margin-bottom:12px}
+.conteo{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:18px 0}
+.conteo div{background:#000a;border:2px solid var(--oro);border-radius:14px;padding:12px 2px;box-shadow:0 0 16px #ffd16655}
+.conteo b{display:block;font-size:clamp(1.8rem,9vw,3rem);font-weight:800;font-variant-numeric:tabular-nums}
+.conteo span{font-size:.7rem;text-transform:uppercase;letter-spacing:1px;color:var(--oro)}
+.card{background:#ffffff14;border:2px solid #ffffff30;border-radius:22px;padding:22px 16px;margin-top:22px;backdrop-filter:blur(4px)}
+.premios{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.premios div{border-radius:16px;padding:14px 8px;font-weight:600}
+.p1{background:var(--rojo)}.p2{background:var(--verde)}
+input,button{font:inherit;border-radius:12px;border:0;padding:12px}
+input[type=text]{width:100%;margin-bottom:10px}
+button,.btn{background:var(--rojo);color:#fff;font-weight:800;cursor:pointer;text-decoration:none}
+button:disabled{opacity:.5;cursor:default}
+.btn{display:inline-block;border-radius:12px;padding:12px 18px;background:var(--verde);margin-top:8px}
+.numeros{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:8px 0 12px}
+.numeros button{padding:7px 0;background:#fff;color:var(--noche);font-size:.8rem;border-radius:8px}
+.numeros button.sel{background:var(--oro)}
+.numeros button:disabled{background:var(--verde);color:#fff}
+label.ok{display:block;font-size:.85rem;margin-bottom:12px}
+#msg{margin-top:10px;font-weight:600;color:var(--oro)}
+.rueda{position:relative;max-width:420px;margin:auto}
+#ruleta{width:100%;aspect-ratio:1;display:block}
+.flecha{position:absolute;top:-6px;left:50%;transform:translateX(-50%);border-left:14px solid transparent;border-right:14px solid transparent;border-top:30px solid var(--oro);z-index:2}
+.ganador{border-radius:16px;padding:16px;margin-top:10px;font-size:1.15rem}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:16px}
+nav button,.tipo button{flex:1;background:#ffffff1f;border:2px solid #ffffff40;font-size:.85rem;padding:10px 2px}
+nav button.act,.tipo button.act{background:var(--oro);color:var(--noche)}
+.tipo{display:flex;gap:6px;margin-bottom:14px}
+#tabla li{list-style:none;display:flex;gap:10px;align-items:center;background:#ffffff14;border-radius:12px;padding:8px 10px;margin-top:6px;text-align:left}
+#tabla b{background:var(--oro);color:var(--noche);border-radius:50%;width:36px;height:36px;display:grid;place-items:center;flex:none}
+select{font:inherit;width:100%;border-radius:12px;padding:12px;margin-bottom:10px}
+#modal{position:fixed;inset:0;background:#000d;z-index:10;display:grid;place-items:center;padding:20px}
+#modal>div{background:#0d2f4f;border:2px solid var(--oro);border-radius:20px;padding:20px;width:100%;max-width:340px;text-align:center}
+#modal input{width:100%;margin-top:12px}
+#modal button{width:100%;margin-top:10px}
+.canal{display:block;background:#25d366;color:#052e16;font-weight:800;text-decoration:none;border-radius:14px;padding:14px;margin-top:18px}
+#tabla li.fuera{opacity:.45;text-decoration:line-through}
+#admin{border-color:var(--oro)}
+#borrar{display:block;width:100%;margin-top:16px;background:#000a;border:2px solid var(--rojo)}
+#lista li{display:flex;justify-content:space-between;align-items:center;list-style:none;padding:6px 0;border-bottom:1px solid #fff3;text-align:left}
+#lista button{padding:4px 10px}
+#gran{position:fixed;inset:0;display:none;place-items:center;background:#000d;z-index:4;font-size:40vw;font-weight:800;color:var(--oro)}
+footer{margin-top:24px;font-size:.8rem;opacity:.8}
+</style>
+</head>
+<body>
+<canvas id="nieve"></canvas>
+<div id="gran"></div>
+<div id="modal" hidden><div><p id="mtexto"></p><input type="email" id="mcorreo" placeholder="Correo" autocomplete="username" hidden><input type="password" id="mclave" placeholder="Contraseña" autocomplete="off"><div id="mbotones"></div></div></div>
+<main>
+  <h1>🎄 Gran Rifa de Fin de Año 🎆</h1>
+  <nav id="menu">
+    <button type="button" data-v="inscripcion" class="act">📝 Inscripciones</button>
+    <button type="button" data-v="participantes">👥 Participantes</button>
+    <button type="button" data-v="rueda">🎡 Ruleta</button>
+    <button type="button" data-v="admin">🔧 Admin</button>
+  </nav>
+  <p id="estado" style="margin-top:16px">El sorteo comienza en:</p>
+  <div class="conteo">
+    <div><b id="d">00</b><span>Días</span></div>
+    <div><b id="h">00</b><span>Horas</span></div>
+    <div><b id="m">00</b><span>Min</span></div>
+    <div><b id="s">00</b><span>Seg</span></div>
+  </div>
+  <div class="premios">
+    <div class="p1">🥇 1.er lugar<br>❓ Pólvora Misteriosa</div>
+    <div class="p2">🥈 2.º lugar<br>🎆 La Metralleta</div>
+  </div>
+
+  <a class="canal" href="https://whatsapp.com/channel/0029Vb9UUuoAjPXWEOtaBi2f" target="_blank" rel="noopener">📢 Únete al canal de WhatsApp<br><small>Reglas, ganadores y entrega de premios</small></a>
+
+  <section class="card" id="inscripcion">
+    <h2>📝 Inscríbete</h2>
+    <p style="margin-bottom:10px">Escoge en cuál rifa quieres participar. Cada número: <b>$0.50</b>.</p>
+    <div class="tipo"><button type="button" data-r="0">🥈 Metralleta</button><button type="button" data-r="1">🥇 Sorpresa</button></div>
+    <form id="form">
+      <p style="margin:12px 0 4px">Elige tu número:</p>
+      <div class="numeros" id="numeros"></div>
+      <input type="text" id="nombre" placeholder="Tu nombre y apellido" maxlength="30" required>
+      <select id="edad" required>
+        <option value="">¿Qué edad tienes?</option>
+        <option value="adulto">18 años o más</option>
+        <option value="menor">Menos de 18 (con permiso de un adulto)</option>
+      </select>
+      <input type="text" id="adulto" placeholder="Nombre del adulto responsable" maxlength="30" hidden>
+      <button type="submit" id="enviar">¡Apartar mi número! 🎁</button>
+    </form>
+    <p id="msg"></p>
+    <a class="btn" id="wa" target="_blank" rel="noopener" hidden>Confirmar pago por WhatsApp</a>
+  </section>
+
+  <section class="card" id="participantes" hidden>
+    <h2>👥 Participantes</h2>
+    <div class="tipo"><button type="button" data-r="0">🥈 Metralleta</button><button type="button" data-r="1">🥇 Sorpresa</button></div>
+    <p id="cuantos"></p>
+    <ul id="tabla"></ul>
+  </section>
+
+  <section class="card" id="rueda" hidden>
+    <h2>🎡 La Ruleta</h2>
+    <div class="tipo"><button type="button" data-r="0">🥈 Metralleta</button><button type="button" data-r="1">🥇 Sorpresa</button></div>
+    <p id="total" style="margin-bottom:14px"></p>
+    <div class="rueda"><div class="flecha"></div><canvas id="ruleta" width="840" height="840"></canvas></div>
+  </section>
+
+  <section class="card">
+    <h2>🏆 Ganadores</h2>
+    <p>🥁 ¡Gana el <b>3.er número</b> que salga en cada rifa! Los dos primeros quedan fuera.</p>
+    <div class="ganador p1">🥇 <span id="g1">Por revelarse…</span></div>
+    <div class="ganador p2">🥈 <span id="g2">Por revelarse…</span></div>
+  </section>
+
+  <section class="card" id="admin" hidden>
+    <h2>🔧 Administrador</h2>
+    <div class="tipo"><button type="button" data-r="0">🥈 Metralleta</button><button type="button" data-r="1">🥇 Sorpresa</button></div>
+    <button id="sortear">Girar ruleta</button>
+    <ul id="lista"></ul>
+    <button type="button" id="borrar">🗑️ Borrar datos</button>
+  </section>
+
+  <footer>Menores de 18 participan con permiso de un adulto. La pólvora se entrega solo a un adulto. Usa la pólvora con responsabilidad. 🧯</footer>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+// ===== CONFIGURACIÓN =====
+const FECHA = new Date("2026-12-31T19:00:00-06:00"); // 31 dic, 7:00 p. m.
+const TOTAL = 25;
+const PREMIOS = ["La Metralleta", "Pólvora Misteriosa"];
+const ADMIN = "RiM7N4VyDdR9kU2bDfjnAglPepk2";
+const WHATSAPP = ""; // ejemplo: "50370000000"
+const CONFIG = {
+  apiKey: "AIzaSyAHhMEviX5xIYXO2piOIbsSDZ9qE-gXpTo",
+  authDomain: "rifa-f28fb.firebaseapp.com",
+  databaseURL: "https://rifa-f28fb-default-rtdb.firebaseio.com",
+  projectId: "rifa-f28fb",
+  appId: "1:57011914390:web:3208757078039031d024b7"
+};
+// =========================
+
+const $ = id => document.getElementById(id);
+const dos = n => String(n).padStart(2, "0");
+
+let auth, db, adminAuth, adminDb;
+let datos = {}, sorteo = {}, privado = {}, mio = null, yo = null;
+let r = 0, elegido = null, angulos = [0, 0], girando = false, libre = false;
+let visto = [null, null]; // cuántos giros ya se mostraron en este aparato
+
+const lista = k => Object.entries((datos[k] && datos[k].numeros) || {})
+  .map(([id, v]) => ({id, num: +id.slice(1), nombre: v.nombre, u: v.u}))
+  .sort((a, b) => a.num - b.num);
+const giros = k => [1, 2, 3].map(i => sorteo[k] && sorteo[k]["g" + i]).filter(Boolean);
+const fuera = k => giros(k).slice(0, Math.min(visto[k] || 0, 2));
+const enJuego = k => lista(k).filter(p => !fuera(k).includes(p.id));
+const ganador = k => visto[k] >= 3 ? lista(k).find(p => p.id === giros(k)[2]) : null;
+
+function pintar(){
+  const gente = lista(r), g = ganador(r), n = visto[r] || 0;
+  document.querySelectorAll(".tipo button").forEach(b => { b.className = +b.dataset.r === r ? "act" : ""; b.disabled = girando; });
+  const cont = $("numeros"); cont.textContent = "";
+  for(let i = 1; i <= TOTAL; i++){
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = dos(i);
+    b.disabled = gente.some(p => p.num === i);
+    if(i === elegido && !b.disabled) b.className = "sel";
+    b.onclick = () => escoger(i);
+    cont.appendChild(b);
+  }
+  const info = PREMIOS[r] + ": " + gente.length + " de " + TOTAL + " números ocupados";
+  $("total").textContent = info; $("cuantos").textContent = info;
+  [["g2", 0], ["g1", 1]].forEach(([id, k]) => { const x = ganador(k); $(id).textContent = x ? "N.º " + dos(x.num) + " · " + x.nombre : "Por revelarse…"; });
+  const t = $("tabla"), l = $("lista"); t.textContent = ""; l.textContent = "";
+  gente.forEach(p => {
+    const li = document.createElement("li"), num = document.createElement("b"), nom = document.createElement("span");
+    num.textContent = dos(p.num); nom.textContent = p.nombre; li.append(num, nom); t.appendChild(li);
+    if(fuera(r).includes(p.id)) li.className = "fuera";
+    if(!libre) return;
+    const f = document.createElement("li"), d = document.createElement("span"), x = document.createElement("button");
+    const extra = privado[r] && privado[r][p.id];
+    d.textContent = dos(p.num) + " · " + p.nombre + (extra ? " (adulto: " + extra.adulto + ")" : "");
+    x.type = "button"; x.textContent = "Quitar"; x.disabled = girando || giros(r).length > 0;
+    x.onclick = () => {
+      if(!confirm("¿Quitar a " + p.nombre + "?")) return;
+      const c = {["rifas/" + r + "/numeros/" + p.id]: null, ["privado/" + r + "/" + p.id]: null};
+      if(p.u !== "admin") c["duenos/" + p.u] = null;
+      adminDb.ref().update(c).catch(falla);
+    };
+    f.append(d, x); l.appendChild(f);
+  });
+  const s = $("sortear");
+  s.textContent = g ? "Rifa terminada 🎉" : gente.length < 3 ? "Faltan participantes (mínimo 3)" : "Giro " + Math.min(n + 1, 3) + " de 3: " + PREMIOS[r];
+  s.disabled = girando || !!g || gente.length < 3;
+  ruleta();
+}
+
+function ruleta(){
+  const c = $("ruleta").getContext("2d"), R = 420, gente = enJuego(r), n = gente.length;
+  c.clearRect(0, 0, 840, 840); c.save(); c.translate(R, R); c.rotate(angulos[r]);
+  const col = ["#c1121f", "#146b3a", "#ffd166"], partes = n || 12, a = 2 * Math.PI / partes;
+  for(let i = 0; i < partes; i++){
+    let k = i % 3; if(i === partes - 1 && k === 0) k = 1;
+    c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, R - 8, i * a, (i + 1) * a); c.closePath();
+    c.fillStyle = col[k]; c.fill();
+    if(n){
+      c.save(); c.rotate((i + .5) * a); c.fillStyle = k === 2 ? "#071a2f" : "#fff";
+      c.font = "bold " + (n > 18 ? 24 : 30) + "px sans-serif"; c.textAlign = "right"; c.textBaseline = "middle";
+      c.fillText(dos(gente[i].num) + " " + gente[i].nombre.split(" ")[0].slice(0, 12), R - 24, 0); c.restore();
+    }
+  }
+  c.beginPath(); c.arc(0, 0, 50, 0, 2 * Math.PI); c.fillStyle = "#fff"; c.fill();
+  c.restore();
+}
+
+function ver(v){
+  ["inscripcion", "participantes", "rueda", "admin"].forEach(id => $(id).hidden = id !== v);
+  document.querySelectorAll("#menu button").forEach(b => b.className = b.dataset.v === v ? "act" : "");
+}
+
+function modal(texto, botones, conClave){
+  $("mtexto").textContent = texto; $("mcorreo").hidden = $("mclave").hidden = !conClave; $("mclave").value = "";
+  const c = $("mbotones"); c.textContent = "";
+  botones.forEach(([t, fn]) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.onclick = fn; c.appendChild(b); });
+  $("modal").hidden = false;
+}
+const cerrar = () => $("modal").hidden = true;
+const aviso = t => modal(t, [["Entendido", cerrar]]);
+const falla = () => aviso("No se pudo guardar. Revisa tu internet e inténtalo de nuevo.");
+
+function pedirClave(texto, alAcertar){
+  modal(texto, [["Continuar", async () => {
+    try {
+      const c = await adminAuth.signInWithEmailAndPassword($("mcorreo").value.trim(), $("mclave").value);
+      if(c.user.uid !== ADMIN){ await adminAuth.signOut(); throw new Error(); }
+    } catch(e){ return $("mtexto").textContent = "❌ Correo o contraseña incorrectos. " + texto; }
+    libre = true; $("enviar").disabled = false;
+    adminDb.ref("privado").on("value", s => { privado = s.val() || {}; pintar(); });
+    cerrar(); alAcertar(); pintar();
+  }], ["Cancelar", cerrar]], true);
+}
+
+function salirAdmin(){
+  if(!libre) return;
+  libre = false; privado = {}; adminDb.ref("privado").off(); adminAuth.signOut();
+  $("enviar").disabled = Date.now() >= FECHA; pintar();
+}
+
+const BLOQUEO = "🔒 Ya apartaste un número. Por favor ingrese la contraseña para continuar.";
+
+function escoger(i){
+  const poner = n => { elegido = n; cerrar(); pintar(); };
+  if(mio && !libre) return pedirClave(BLOQUEO, () => poner(i));
+  if(elegido === null || elegido === i) return poner(i);
+  const antes = elegido;
+  modal("✋ Solo puedes apartar UN número. ¿Con cuál te quedas?", [["El " + dos(antes), () => poner(antes)], ["El " + dos(i), () => poner(i)]]);
+}
+
+// Muestra en todos los celulares los giros que haga el administrador
+function revisarGiros(){
+  if(girando) return;
+  for(const k of [0, 1]){
+    const g = giros(k);
+    if(visto[k] === null || g.length < visto[k]) visto[k] = g.length;
+    else if(g.length > visto[k]) return animar(k, g[visto[k]]);
+  }
+}
+
+function animar(k, id){
+  const gente = enJuego(k), i = gente.findIndex(p => p.id === id);
+  if(i < 0){ visto[k]++; pintar(); return; }
+  r = k; girando = true; cerrar(); ver("rueda"); if(libre) $("admin").hidden = false; pintar();
+  $("ruleta").scrollIntoView({behavior: "smooth", block: "center"});
+  const a = 2 * Math.PI / gente.length, vuelta = 2 * Math.PI, meta = 1.5 * Math.PI - (i + .5) * a;
+  const desde = angulos[k], hasta = desde + 8 * vuelta + ((meta - desde) % vuelta + vuelta) % vuelta;
+  let ini = null;
+  requestAnimationFrame(function paso(t){
+    ini = ini || t;
+    const q = Math.min((t - ini) / 7000, 1);
+    angulos[k] = desde + (hasta - desde) * (1 - Math.pow(1 - q, 4)); ruleta();
+    if(q < 1) return requestAnimationFrame(paso);
+    const p = gente[i], gana = visto[k] === 2;
+    aviso(gana ? "🎉 ¡Ganó el número " + dos(p.num) + ": " + p.nombre + "!" : "😮 Salió el " + dos(p.num) + " (" + p.nombre + "). ¡Queda fuera!");
+    setTimeout(() => { girando = false; visto[k]++; pintar(); revisarGiros(); }, 1500);
+  });
+}
+
+function azar(max){ // sin preferencias: todos tienen la misma probabilidad
+  const lim = Math.floor(4294967296 / max) * max, x = new Uint32Array(1);
+  do { crypto.getRandomValues(x); } while(x[0] >= lim);
+  return x[0] % max;
+}
+
+document.querySelectorAll("#menu button").forEach(b => b.onclick = () => {
+  const v = b.dataset.v;
+  if(girando) return;
+  if(v === "admin") return libre ? ver(v) : pedirClave("🔧 Administrador: ingresa tu correo y contraseña.", () => ver("admin"));
+  salirAdmin(); ver(v);
+});
+document.querySelectorAll(".tipo button").forEach(b => b.onclick = () => { r = +b.dataset.r; elegido = null; $("msg").textContent = ""; $("wa").hidden = true; pintar(); });
+$("edad").onchange = () => { const m = $("edad").value === "menor"; $("adulto").hidden = !m; $("adulto").required = m; };
+
+$("sortear").onclick = () => {
+  const k = r, n = giros(k).length;
+  if(girando || n >= 3 || lista(k).length < 3 || !confirm("¿Girar la ruleta de " + PREMIOS[k] + "?")) return;
+  const gente = enJuego(k);
+  adminDb.ref("sorteo/" + k + "/g" + (n + 1)).set(gente[azar(gente.length)].id).catch(falla);
+};
+
+$("borrar").onclick = () => {
+  if(girando || !confirm("¿Borrar TODOS los participantes y ganadores de las dos rifas? No se puede deshacer.")) return;
+  adminDb.ref().update({rifas: null, sorteo: null, privado: null, duenos: null})
+    .then(() => aviso("🗑️ Datos borrados. Todo listo para empezar de cero.")).catch(falla);
+};
+
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  const nombre = $("nombre").value.trim(), adulto = $("edad").value === "menor" ? $("adulto").value.trim() : "";
+  const di = t => $("msg").textContent = t;
+  if(!yo) return di("Conectando… intenta de nuevo en unos segundos.");
+  if(mio && !libre) return pedirClave(BLOQUEO, () => $("form").requestSubmit());
+  if(!libre && Date.now() >= FECHA) return di("Las inscripciones ya cerraron.");
+  if(giros(r).length) return di("El sorteo de esta rifa ya empezó.");
+  if(elegido === null) return di("Elige un número primero 👆");
+  if(!nombre) return di("Escribe tu nombre.");
+  if($("edad").value === "menor" && !adulto) return di("Escribe el nombre del adulto que te da permiso.");
+  const k = r, num = elegido, id = "n" + num, quien = libre ? "admin" : yo;
+  const c = {["rifas/" + k + "/numeros/" + id]: {nombre, u: quien}};
+  if(adulto) c["privado/" + k + "/" + id] = {adulto};
+  if(!libre) c["duenos/" + yo] = k + "_" + id;
+  $("enviar").disabled = true;
+  try { await (libre ? adminDb : db).ref().update(c); }
+  catch(err){ return di("No se pudo apartar: quizá alguien ganó ese número. Elige otro o revisa tu internet."); }
+  finally { $("enviar").disabled = !libre && Date.now() >= FECHA; }
+  di("¡Listo " + nombre + "! Tu número " + dos(num) + " ya está en la rueda de " + PREMIOS[k] + " 🎡");
+  if(WHATSAPP){
+    $("wa").href = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent("Hola, soy " + nombre + " y aparté el número " + dos(num) + " de " + PREMIOS[k] + " ($0.50)");
+    $("wa").hidden = false;
+  }
+  elegido = null; $("form").reset(); $("adulto").hidden = true; $("adulto").required = false; pintar();
+};
+
+function conteo(){
+  const f = Math.max(0, Math.ceil((FECHA - Date.now()) / 1000));
+  $("d").textContent = dos(Math.floor(f / 86400));
+  $("h").textContent = dos(Math.floor(f / 3600) % 24);
+  $("m").textContent = dos(Math.floor(f / 60) % 60);
+  $("s").textContent = dos(f % 60);
+  $("gran").style.display = f > 0 && f <= 10 ? "grid" : "none";
+  $("gran").textContent = f;
+  if(!f){ $("estado").textContent = "🎬 ¡YA VA A EMPEZAR! 🎉"; if(!libre) $("enviar").disabled = true; }
+}
+conteo(); setInterval(conteo, 250);
+
+// Nieve
+const nv = $("nieve"), nc = nv.getContext("2d");
+let copos = [];
+function medir(){
+  nv.width = innerWidth; nv.height = innerHeight;
+  copos = Array.from({length: 90}, () => ({x: Math.random() * nv.width, y: Math.random() * nv.height, r: Math.random() * 2.5 + 1, v: Math.random() + .4}));
+}
+function nevar(){
+  nc.clearRect(0, 0, nv.width, nv.height); nc.fillStyle = "#ffffffcc";
+  copos.forEach(p => {
+    p.y += p.v; p.x += Math.sin(p.y / 40) * .4;
+    if(p.y > nv.height){ p.y = -5; p.x = Math.random() * nv.width; }
+    nc.beginPath(); nc.arc(p.x, p.y, p.r, 0, 7); nc.fill();
+  });
+  requestAnimationFrame(nevar);
+}
+addEventListener("resize", medir); medir(); nevar();
+pintar();
+
+// ===== BASE DE DATOS =====
+try {
+  const app = firebase.initializeApp(CONFIG), appAdmin = firebase.initializeApp(CONFIG, "admin");
+  auth = app.auth(); db = app.database(); adminAuth = appAdmin.auth(); adminDb = appAdmin.database();
+  adminAuth.setPersistence("none");
+  auth.onAuthStateChanged(u => {
+    if(!u) return auth.signInAnonymously().catch(() => $("msg").textContent = "No se pudo conectar. Recarga la página.");
+    yo = u.uid;
+    db.ref("duenos/" + yo).on("value", s => { mio = s.val(); pintar(); });
+  });
+  let listos = 0;
+  db.ref("rifas").on("value", s => { datos = s.val() || {}; if(listos) revisarGiros(); pintar(); });
+  // la primera lectura de "rifas" llega antes que la de "sorteo"
+  db.ref("sorteo").on("value", s => { sorteo = s.val() || {}; listos = 1; revisarGiros(); pintar(); });
+} catch(e){ $("msg").textContent = "No se pudo cargar la base de datos. Recarga la página."; }
+</script>
+</body>
+</html>
