@@ -62,7 +62,7 @@ footer{margin-top:24px;font-size:.8rem;opacity:.8}
 <body>
 <canvas id="nieve"></canvas>
 <div id="gran"></div>
-<div id="modal" hidden><div><p id="mtexto"></p><input type="password" id="mclave" placeholder="Contraseña" autocomplete="off"><div id="mbotones"></div></div></div>
+<div id="modal" hidden><div><p id="mtexto"></p><input type="email" id="mcorreo" placeholder="Correo" autocomplete="username" hidden><input type="password" id="mclave" placeholder="Contraseña" autocomplete="off"><div id="mbotones"></div></div></div>
 <main>
   <h1>🎄 Gran Rifa de Fin de Año 🎆</h1>
   <nav id="menu">
@@ -137,95 +137,78 @@ footer{margin-top:24px;font-size:.8rem;opacity:.8}
   <footer>Menores de 18 participan con permiso de un adulto. La pólvora se entrega solo a un adulto. Usa la pólvora con responsabilidad. 🧯</footer>
 </main>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
-// ===== CAMBIA AQUÍ =====
-const FECHA = new Date("2026-12-31T19:00:00-06:00"); // 31 dic, 7:00 p. m. El Salvador
-const TOTAL = 25;    // números del 01 al 25 en cada rifa
+// ===== CONFIGURACIÓN =====
+const FECHA = new Date("2026-12-31T19:00:00-06:00"); // 31 dic, 7:00 p. m.
+const TOTAL = 25;
 const PREMIOS = ["La Metralleta", "Pólvora Misteriosa"];
-const CLAVE = "f381ce4aef609234cf879fa1398c94d52ec7982ca04cdf784afb7fa08bc8a305"; // contraseña del organizador (cifrada)
+const ADMIN = "RiM7N4VyDdR9kU2bDfjnAglPepk2";
 const WHATSAPP = ""; // ejemplo: "50370000000"
-// =======================
+const CONFIG = {
+  apiKey: "AIzaSyAHhMEviX5xIYXO2piOIbsSDZ9qE-gXpTo",
+  authDomain: "rifa-f28fb.firebaseapp.com",
+  databaseURL: "https://rifa-f28fb-default-rtdb.firebaseio.com",
+  projectId: "rifa-f28fb",
+  appId: "1:57011914390:web:3208757078039031d024b7"
+};
+// =========================
 
 const $ = id => document.getElementById(id);
 const dos = n => String(n).padStart(2, "0");
 
-// ===== DATOS (aquí se conectará la base de datos) =====
-function leer(k, def){ try { return JSON.parse(localStorage.getItem(k)) || def; } catch(e){ return def; } }
-function guardar(){ try { localStorage.setItem("rifas", JSON.stringify(rifas)); localStorage.setItem("fuera", JSON.stringify(fuera)); localStorage.setItem("ganadores", JSON.stringify(ganan)); } catch(e){} }
-let rifas = leer("rifas", [[], []]);      // [metralleta, sorpresa]
-let ganan = leer("ganadores", [null, null]);
-let fuera = leer("fuera", [[], []]);      // números eliminados en cada rifa
-const enJuego = k => rifas[k].filter(p => !fuera[k].includes(p.num));
-let r = 0, elegido = null, angulos = [0, 0], girando = false;
+let auth, db, adminAuth, adminDb;
+let datos = {}, sorteo = {}, privado = {}, mio = null, yo = null;
+let r = 0, elegido = null, angulos = [0, 0], girando = false, libre = false;
+let visto = [null, null]; // cuántos giros ya se mostraron en este aparato
+
+const lista = k => Object.entries((datos[k] && datos[k].numeros) || {})
+  .map(([id, v]) => ({id, num: +id.slice(1), nombre: v.nombre, u: v.u}))
+  .sort((a, b) => a.num - b.num);
+const giros = k => [1, 2, 3].map(i => sorteo[k] && sorteo[k]["g" + i]).filter(Boolean);
+const fuera = k => giros(k).slice(0, Math.min(visto[k] || 0, 2));
+const enJuego = k => lista(k).filter(p => !fuera(k).includes(p.id));
+const ganador = k => visto[k] >= 3 ? lista(k).find(p => p.id === giros(k)[2]) : null;
 
 function pintar(){
-  const gente = rifas[r];
+  const gente = lista(r), g = ganador(r), n = visto[r] || 0;
   document.querySelectorAll(".tipo button").forEach(b => { b.className = +b.dataset.r === r ? "act" : ""; b.disabled = girando; });
   const cont = $("numeros"); cont.textContent = "";
   for(let i = 1; i <= TOTAL; i++){
     const b = document.createElement("button");
     b.type = "button"; b.textContent = dos(i);
     b.disabled = gente.some(p => p.num === i);
-    if(i === elegido) b.className = "sel";
+    if(i === elegido && !b.disabled) b.className = "sel";
     b.onclick = () => escoger(i);
     cont.appendChild(b);
   }
   const info = PREMIOS[r] + ": " + gente.length + " de " + TOTAL + " números ocupados";
   $("total").textContent = info; $("cuantos").textContent = info;
-  [["g2", 0], ["g1", 1]].forEach(([id, k]) => $(id).textContent = ganan[k] ? "N.º " + dos(ganan[k].num) + " · " + ganan[k].nombre : "Por revelarse…");
+  [["g2", 0], ["g1", 1]].forEach(([id, k]) => { const x = ganador(k); $(id).textContent = x ? "N.º " + dos(x.num) + " · " + x.nombre : "Por revelarse…"; });
   const t = $("tabla"), l = $("lista"); t.textContent = ""; l.textContent = "";
-  [...gente].sort((a, b) => a.num - b.num).forEach(p => {
-    const li = document.createElement("li"), n = document.createElement("b"), nom = document.createElement("span");
-    n.textContent = dos(p.num); nom.textContent = p.nombre; if(fuera[r].includes(p.num)) li.className = "fuera";
-    li.append(n, nom); t.appendChild(li);
+  gente.forEach(p => {
+    const li = document.createElement("li"), num = document.createElement("b"), nom = document.createElement("span");
+    num.textContent = dos(p.num); nom.textContent = p.nombre; li.append(num, nom); t.appendChild(li);
+    if(fuera(r).includes(p.id)) li.className = "fuera";
+    if(!libre) return;
     const f = document.createElement("li"), d = document.createElement("span"), x = document.createElement("button");
-    d.textContent = dos(p.num) + " · " + p.nombre + (p.adulto ? " (adulto: " + p.adulto + ")" : "");
-    x.textContent = "Quitar"; x.disabled = girando || !!ganan[r] || fuera[r].length > 0;
-    x.onclick = () => { if(confirm("¿Quitar a " + p.nombre + "?")){ rifas[r] = rifas[r].filter(q => q !== p); guardar(); pintar(); } };
+    const extra = privado[r] && privado[r][p.id];
+    d.textContent = dos(p.num) + " · " + p.nombre + (extra ? " (adulto: " + extra.adulto + ")" : "");
+    x.type = "button"; x.textContent = "Quitar"; x.disabled = girando || giros(r).length > 0;
+    x.onclick = () => {
+      if(!confirm("¿Quitar a " + p.nombre + "?")) return;
+      const c = {["rifas/" + r + "/numeros/" + p.id]: null, ["privado/" + r + "/" + p.id]: null};
+      if(p.u !== "admin") c["duenos/" + p.u] = null;
+      adminDb.ref().update(c).catch(falla);
+    };
     f.append(d, x); l.appendChild(f);
   });
-  $("sortear").textContent = ganan[r] ? "Rifa terminada 🎉" : "Giro " + (fuera[r].length + 1) + " de 3: " + PREMIOS[r];
-  $("sortear").disabled = girando || !!ganan[r] || gente.length < 3;
-  if(!ganan[r] && gente.length < 3) $("sortear").textContent = "Faltan participantes (mínimo 3)";
+  const s = $("sortear");
+  s.textContent = g ? "Rifa terminada 🎉" : gente.length < 3 ? "Faltan participantes (mínimo 3)" : "Giro " + Math.min(n + 1, 3) + " de 3: " + PREMIOS[r];
+  s.disabled = girando || !!g || gente.length < 3;
   ruleta();
-}
-
-// ===== CANDADOS =====
-let libre = false; // true solo cuando el organizador puso su contraseña
-const yaTiene = () => !libre && leer("mio", false);
-
-function modal(texto, botones, conClave){
-  $("mtexto").textContent = texto; $("mclave").hidden = !conClave; $("mclave").value = "";
-  const c = $("mbotones"); c.textContent = "";
-  botones.forEach(([t, fn]) => {
-    const b = document.createElement("button"); b.type = "button"; b.textContent = t;
-    b.onclick = fn; c.appendChild(b);
-  });
-  $("modal").hidden = false;
-}
-const cerrar = () => $("modal").hidden = true;
-
-async function cifrar(t){
-  const x = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
-  return [...new Uint8Array(x)].map(v => v.toString(16).padStart(2, "0")).join("");
-}
-
-function pedirClave(texto, alAcertar){
-  modal(texto, [["Continuar", async () => {
-    if(await cifrar($("mclave").value) === CLAVE){ cerrar(); alAcertar(); }
-    else $("mtexto").textContent = "❌ Contraseña incorrecta. " + texto;
-  }], ["Cancelar", cerrar]], true);
-}
-
-const BLOQUEO = "🔒 Ya apartaste un número. Por favor ingrese la contraseña para continuar.";
-
-function escoger(i){
-  const poner = n => { elegido = n; cerrar(); pintar(); };
-  if(yaTiene()) return pedirClave(BLOQUEO, () => { libre = true; poner(i); });
-  if(elegido === null || elegido === i) return poner(i);
-  const antes = elegido; // no se puede cerrar sin escoger uno
-  modal("✋ Solo puedes apartar UN número. ¿Con cuál te quedas?",
-    [["El " + dos(antes), () => poner(antes)], ["El " + dos(i), () => poner(i)]]);
 }
 
 function ruleta(){
@@ -239,8 +222,7 @@ function ruleta(){
     if(n){
       c.save(); c.rotate((i + .5) * a); c.fillStyle = k === 2 ? "#071a2f" : "#fff";
       c.font = "bold " + (n > 18 ? 24 : 30) + "px sans-serif"; c.textAlign = "right"; c.textBaseline = "middle";
-      const nom = gente[i].nombre.split(" ")[0].slice(0, 12);
-      c.fillText(dos(gente[i].num) + " " + nom, R - 24, 0); c.restore();
+      c.fillText(dos(gente[i].num) + " " + gente[i].nombre.split(" ")[0].slice(0, 12), R - 24, 0); c.restore();
     }
   }
   c.beginPath(); c.arc(0, 0, 50, 0, 2 * Math.PI); c.fillStyle = "#fff"; c.fill();
@@ -251,21 +233,73 @@ function ver(v){
   ["inscripcion", "participantes", "rueda", "admin"].forEach(id => $(id).hidden = id !== v);
   document.querySelectorAll("#menu button").forEach(b => b.className = b.dataset.v === v ? "act" : "");
 }
-document.querySelectorAll("#menu button").forEach(b => b.onclick = () => {
-  const v = b.dataset.v;
+
+function modal(texto, botones, conClave){
+  $("mtexto").textContent = texto; $("mcorreo").hidden = $("mclave").hidden = !conClave; $("mclave").value = "";
+  const c = $("mbotones"); c.textContent = "";
+  botones.forEach(([t, fn]) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.onclick = fn; c.appendChild(b); });
+  $("modal").hidden = false;
+}
+const cerrar = () => $("modal").hidden = true;
+const aviso = t => modal(t, [["Entendido", cerrar]]);
+const falla = () => aviso("No se pudo guardar. Revisa tu internet e inténtalo de nuevo.");
+
+function pedirClave(texto, alAcertar){
+  modal(texto, [["Continuar", async () => {
+    try {
+      const c = await adminAuth.signInWithEmailAndPassword($("mcorreo").value.trim(), $("mclave").value);
+      if(c.user.uid !== ADMIN){ await adminAuth.signOut(); throw new Error(); }
+    } catch(e){ return $("mtexto").textContent = "❌ Correo o contraseña incorrectos. " + texto; }
+    libre = true; $("enviar").disabled = false;
+    adminDb.ref("privado").on("value", s => { privado = s.val() || {}; pintar(); });
+    cerrar(); alAcertar(); pintar();
+  }], ["Cancelar", cerrar]], true);
+}
+
+function salirAdmin(){
+  if(!libre) return;
+  libre = false; privado = {}; adminDb.ref("privado").off(); adminAuth.signOut();
+  $("enviar").disabled = Date.now() >= FECHA; pintar();
+}
+
+const BLOQUEO = "🔒 Ya apartaste un número. Por favor ingrese la contraseña para continuar.";
+
+function escoger(i){
+  const poner = n => { elegido = n; cerrar(); pintar(); };
+  if(mio && !libre) return pedirClave(BLOQUEO, () => poner(i));
+  if(elegido === null || elegido === i) return poner(i);
+  const antes = elegido;
+  modal("✋ Solo puedes apartar UN número. ¿Con cuál te quedas?", [["El " + dos(antes), () => poner(antes)], ["El " + dos(i), () => poner(i)]]);
+}
+
+// Muestra en todos los celulares los giros que haga el administrador
+function revisarGiros(){
   if(girando) return;
-  if(v === "admin") return pedirClave("🔧 Administrador: ingrese la contraseña.", () => { libre = true; $("enviar").disabled = false; ver("admin"); pintar(); });
-  libre = false; ver(v);
-});
-$("borrar").onclick = () => {
-  if(girando || !confirm("¿Borrar TODOS los participantes y ganadores de las dos rifas? No se puede deshacer.")) return;
-  try { ["rifas", "ganadores", "mio", "fuera"].forEach(k => localStorage.removeItem(k)); } catch(e){}
-  rifas = [[], []]; fuera = [[], []]; ganan = [null, null]; elegido = null; angulos = [0, 0];
-  $("msg").textContent = ""; $("wa").hidden = true; pintar();
-  alert("🗑️ Datos borrados. Todo listo para empezar de cero.");
-};
-document.querySelectorAll(".tipo button").forEach(b => b.onclick = () => { r = +b.dataset.r; elegido = null; $("msg").textContent = ""; $("wa").hidden = true; pintar(); });
-$("edad").onchange = () => { const m = $("edad").value === "menor"; $("adulto").hidden = !m; $("adulto").required = m; };
+  for(const k of [0, 1]){
+    const g = giros(k);
+    if(visto[k] === null || g.length < visto[k]) visto[k] = g.length;
+    else if(g.length > visto[k]) return animar(k, g[visto[k]]);
+  }
+}
+
+function animar(k, id){
+  const gente = enJuego(k), i = gente.findIndex(p => p.id === id);
+  if(i < 0){ visto[k]++; pintar(); return; }
+  r = k; girando = true; cerrar(); ver("rueda"); if(libre) $("admin").hidden = false; pintar();
+  $("ruleta").scrollIntoView({behavior: "smooth", block: "center"});
+  const a = 2 * Math.PI / gente.length, vuelta = 2 * Math.PI, meta = 1.5 * Math.PI - (i + .5) * a;
+  const desde = angulos[k], hasta = desde + 8 * vuelta + ((meta - desde) % vuelta + vuelta) % vuelta;
+  let ini = null;
+  requestAnimationFrame(function paso(t){
+    ini = ini || t;
+    const q = Math.min((t - ini) / 7000, 1);
+    angulos[k] = desde + (hasta - desde) * (1 - Math.pow(1 - q, 4)); ruleta();
+    if(q < 1) return requestAnimationFrame(paso);
+    const p = gente[i], gana = visto[k] === 2;
+    aviso(gana ? "🎉 ¡Ganó el número " + dos(p.num) + ": " + p.nombre + "!" : "😮 Salió el " + dos(p.num) + " (" + p.nombre + "). ¡Queda fuera!");
+    setTimeout(() => { girando = false; visto[k]++; pintar(); revisarGiros(); }, 1500);
+  });
+}
 
 function azar(max){ // sin preferencias: todos tienen la misma probabilidad
   const lim = Math.floor(4294967296 / max) * max, x = new Uint32Array(1);
@@ -273,49 +307,53 @@ function azar(max){ // sin preferencias: todos tienen la misma probabilidad
   return x[0] % max;
 }
 
+document.querySelectorAll("#menu button").forEach(b => b.onclick = () => {
+  const v = b.dataset.v;
+  if(girando) return;
+  if(v === "admin") return libre ? ver(v) : pedirClave("🔧 Administrador: ingresa tu correo y contraseña.", () => ver("admin"));
+  salirAdmin(); ver(v);
+});
+document.querySelectorAll(".tipo button").forEach(b => b.onclick = () => { r = +b.dataset.r; elegido = null; $("msg").textContent = ""; $("wa").hidden = true; pintar(); });
+$("edad").onchange = () => { const m = $("edad").value === "menor"; $("adulto").hidden = !m; $("adulto").required = m; };
+
 $("sortear").onclick = () => {
-  const k = r, gente = enJuego(k);
-  if(girando || ganan[k] || rifas[k].length < 3 || !confirm("¿Girar la ruleta de " + PREMIOS[k] + "?")) return;
-  const i = azar(gente.length), g = gente[i], a = 2 * Math.PI / gente.length;
-  const vuelta = 2 * Math.PI, meta = 1.5 * Math.PI - (i + .5) * a;
-  const desde = angulos[k], hasta = desde + 8 * vuelta + ((meta - desde) % vuelta + vuelta) % vuelta;
-  girando = true; ver("rueda"); $("admin").hidden = false; pintar(); // el admin sigue abierto para el siguiente giro
-  $("ruleta").scrollIntoView({behavior: "smooth", block: "center"});
-  let ini = null;
-  requestAnimationFrame(function paso(t){
-    ini = ini || t;
-    const q = Math.min((t - ini) / 7000, 1);
-    angulos[k] = desde + (hasta - desde) * (1 - Math.pow(1 - q, 4)); ruleta();
-    if(q < 1) return requestAnimationFrame(paso);
-    girando = false;
-    const gana = fuera[k].length === 2; // el tercero es el ganador
-    if(gana) ganan[k] = g;
-    alert(gana ? "🎉 ¡Ganó el número " + dos(g.num) + ": " + g.nombre + "!" : "😮 Salió el " + dos(g.num) + " (" + g.nombre + "). ¡Queda fuera!");
-    if(!gana) fuera[k].push(g.num);
-    guardar(); pintar();
-  });
+  const k = r, n = giros(k).length;
+  if(girando || n >= 3 || lista(k).length < 3 || !confirm("¿Girar la ruleta de " + PREMIOS[k] + "?")) return;
+  const gente = enJuego(k);
+  adminDb.ref("sorteo/" + k + "/g" + (n + 1)).set(gente[azar(gente.length)].id).catch(falla);
 };
 
-$("form").onsubmit = e => {
+$("borrar").onclick = () => {
+  if(girando || !confirm("¿Borrar TODOS los participantes y ganadores de las dos rifas? No se puede deshacer.")) return;
+  adminDb.ref().update({rifas: null, sorteo: null, privado: null, duenos: null})
+    .then(() => aviso("🗑️ Datos borrados. Todo listo para empezar de cero.")).catch(falla);
+};
+
+$("form").onsubmit = async e => {
   e.preventDefault();
-  const nombre = $("nombre").value.trim(), menor = $("edad").value === "menor", adulto = menor ? $("adulto").value.trim() : "";
-  if(yaTiene()) return pedirClave(BLOQUEO, () => { libre = true; $("form").requestSubmit(); });
-  if(!libre && Date.now() >= FECHA) return $("msg").textContent = "Las inscripciones ya cerraron.";
-  if(ganan[r] || fuera[r].length || girando) return $("msg").textContent = "El sorteo de esta rifa ya empezó.";
-  if(elegido === null) return $("msg").textContent = "Elige un número primero 👆";
-  if(!nombre) return $("msg").textContent = "Escribe tu nombre.";
-  if(menor && !adulto) return $("msg").textContent = "Escribe el nombre del adulto que te da permiso.";
-  if(rifas[r].some(p => p.num === elegido)) return $("msg").textContent = "Ese número ya está apartado.";
-  rifas[r].push({num: elegido, nombre, adulto});
-  try { localStorage.setItem("mio", "true"); } catch(e){}
-  libre = false; // la contraseña sirve para un solo número
-  $("msg").textContent = "¡Listo " + nombre + "! Tu número " + dos(elegido) + " ya está en la rueda de " + PREMIOS[r] + " 🎡";
+  const nombre = $("nombre").value.trim(), adulto = $("edad").value === "menor" ? $("adulto").value.trim() : "";
+  const di = t => $("msg").textContent = t;
+  if(!yo) return di("Conectando… intenta de nuevo en unos segundos.");
+  if(mio && !libre) return pedirClave(BLOQUEO, () => $("form").requestSubmit());
+  if(!libre && Date.now() >= FECHA) return di("Las inscripciones ya cerraron.");
+  if(giros(r).length) return di("El sorteo de esta rifa ya empezó.");
+  if(elegido === null) return di("Elige un número primero 👆");
+  if(!nombre) return di("Escribe tu nombre.");
+  if($("edad").value === "menor" && !adulto) return di("Escribe el nombre del adulto que te da permiso.");
+  const k = r, num = elegido, id = "n" + num, quien = libre ? "admin" : yo;
+  const c = {["rifas/" + k + "/numeros/" + id]: {nombre, u: quien}};
+  if(adulto) c["privado/" + k + "/" + id] = {adulto};
+  if(!libre) c["duenos/" + yo] = k + "_" + id;
+  $("enviar").disabled = true;
+  try { await (libre ? adminDb : db).ref().update(c); }
+  catch(err){ return di("No se pudo apartar: quizá alguien ganó ese número. Elige otro o revisa tu internet."); }
+  finally { $("enviar").disabled = !libre && Date.now() >= FECHA; }
+  di("¡Listo " + nombre + "! Tu número " + dos(num) + " ya está en la rueda de " + PREMIOS[k] + " 🎡");
   if(WHATSAPP){
-    $("wa").href = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent("Hola, soy " + nombre + " y aparté el número " + dos(elegido) + " de " + PREMIOS[r] + " ($0.50)");
+    $("wa").href = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent("Hola, soy " + nombre + " y aparté el número " + dos(num) + " de " + PREMIOS[k] + " ($0.50)");
     $("wa").hidden = false;
   }
-  elegido = null; $("nombre").value = ""; $("edad").value = ""; $("adulto").value = ""; $("adulto").hidden = true; $("adulto").required = false;
-  guardar(); pintar();
+  elegido = null; $("form").reset(); $("adulto").hidden = true; $("adulto").required = false; pintar();
 };
 
 function conteo(){
@@ -324,7 +362,7 @@ function conteo(){
   $("h").textContent = dos(Math.floor(f / 3600) % 24);
   $("m").textContent = dos(Math.floor(f / 60) % 60);
   $("s").textContent = dos(f % 60);
-  $("gran").style.display = f > 0 && f <= 10 ? "grid" : "none"; // conteo de película
+  $("gran").style.display = f > 0 && f <= 10 ? "grid" : "none";
   $("gran").textContent = f;
   if(!f){ $("estado").textContent = "🎬 ¡YA VA A EMPEZAR! 🎉"; if(!libre) $("enviar").disabled = true; }
 }
@@ -347,9 +385,23 @@ function nevar(){
   requestAnimationFrame(nevar);
 }
 addEventListener("resize", medir); medir(); nevar();
-
-
 pintar();
+
+// ===== BASE DE DATOS =====
+try {
+  const app = firebase.initializeApp(CONFIG), appAdmin = firebase.initializeApp(CONFIG, "admin");
+  auth = app.auth(); db = app.database(); adminAuth = appAdmin.auth(); adminDb = appAdmin.database();
+  adminAuth.setPersistence("none");
+  auth.onAuthStateChanged(u => {
+    if(!u) return auth.signInAnonymously().catch(() => $("msg").textContent = "No se pudo conectar. Recarga la página.");
+    yo = u.uid;
+    db.ref("duenos/" + yo).on("value", s => { mio = s.val(); pintar(); });
+  });
+  let listos = 0;
+  db.ref("rifas").on("value", s => { datos = s.val() || {}; if(listos) revisarGiros(); pintar(); });
+  // la primera lectura de "rifas" llega antes que la de "sorteo"
+  db.ref("sorteo").on("value", s => { sorteo = s.val() || {}; listos = 1; revisarGiros(); pintar(); });
+} catch(e){ $("msg").textContent = "No se pudo cargar la base de datos. Recarga la página."; }
 </script>
 </body>
 </html>
